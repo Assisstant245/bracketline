@@ -1,0 +1,9 @@
+node_modules/
+data.json
+mobile/build/
+mobile/.dart_tool/
+mobile/android/.gradle/
+mobile/android/local.properties
+bracketline.db
+bracketline.db-*
+.env

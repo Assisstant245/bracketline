@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#b3120a" />
+    <meta name="description" content="Create tournaments, generate brackets automatically and share live scores." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- non-blocking, so the splash screen can paint immediately -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet" /></noscript>
+    <title>Bracketline · Tournament management</title>
+    <style>
+      /* Splash screen: plain HTML + CSS so it appears instantly, before any JavaScript has loaded. */
+      #boot {
+        position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+        background: radial-gradient(48rem 30rem at 50% -8%, rgba(255, 130, 60, .55), transparent 65%),
+                    linear-gradient(180deg, #e11d0f 0%, #a8110a 30%, #3d0806 65%, #0a0404 100%);
+        font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; color: #fff;
+        transition: opacity .55s ease, visibility .55s ease, transform .55s ease;
+      }
+      #boot.boot-hide { opacity: 0; visibility: hidden; transform: scale(1.03); }
+      .no-splash #boot { display: none; }
+      #boot svg.mark { overflow: visible; filter: drop-shadow(0 8px 18px rgba(0,0,0,.45)); }
+      #boot .pitch { position: absolute; inset: 0; pointer-events: none; opacity: .5; }
+      #boot .beam { position: absolute; top: -10%; width: 38vmax; height: 120%; pointer-events: none; opacity: 0; animation: boot-fade 1.2s ease-out .2s forwards; }
+      #boot .beam.l { left: -8vmax; background: linear-gradient(115deg, rgba(255,210,120,.30), transparent 55%); transform-origin: top left; }
+      #boot .beam.r { right: -8vmax; background: linear-gradient(245deg, rgba(255,210,120,.30), transparent 55%); transform-origin: top right; }
+      #boot .stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+      #boot .ballwrap { position: relative; width: 120px; height: 150px; display: flex; justify-content: center; }
+      #boot .ball { width: 104px; height: 104px; filter: drop-shadow(0 10px 18px rgba(0,0,0,.5)); animation: boot-drop 1.35s cubic-bezier(.3, .6, .4, 1) .05s both; }
+      #boot .ball > g { transform-origin: 50px 50px; animation: boot-spin 1.35s cubic-bezier(.3, .6, .4, 1) .05s both; }
+      #boot .shadow { position: absolute; bottom: 8px; left: 50%; width: 80px; height: 14px; margin-left: -40px; border-radius: 50%; background: rgba(0,0,0,.55); filter: blur(5px); animation: boot-shadow 1.35s cubic-bezier(.3, .6, .4, 1) .05s both; }
+      #boot .sport { position: absolute; font-size: 30px; opacity: 0; animation: boot-float 3.2s ease-in-out infinite, boot-fade .8s ease-out forwards; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
+      #boot svg.mark { width: 64px; height: 64px; }
+      @keyframes boot-drop { 0% { transform: translateY(-340px); } 38% { transform: translateY(0); } 55% { transform: translateY(-46px); } 70% { transform: translateY(0); } 82% { transform: translateY(-14px); } 100% { transform: translateY(0); } }
+      @keyframes boot-spin { from { transform: rotate(-420deg); } to { transform: rotate(0); } }
+      @keyframes boot-shadow { 0% { transform: scale(.2); opacity: 0; } 38% { transform: scale(1); opacity: .9; } 55% { transform: scale(.7); opacity: .6; } 70%, 100% { transform: scale(1); opacity: .9; } }
+      @keyframes boot-fade { to { opacity: 1; } }
+      @keyframes boot-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+
+      #boot svg.mark { opacity: 0; animation: boot-fade .4s ease-out .9s forwards; }
+      #boot .box { fill: #0a0404; stroke: rgba(255,255,255,.25); stroke-width: 1.5; opacity: 0; transform-origin: 50% 50%; animation: boot-box .4s ease-out .9s forwards; }
+      #boot .line { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: boot-draw .8s cubic-bezier(.65, 0, .35, 1) 1.1s forwards; }
+      #boot .dot { fill: #ffd23f; transform-box: fill-box; transform-origin: center; transform: scale(0); animation: boot-pop .45s cubic-bezier(.34, 1.56, .64, 1) 1.75s forwards; }
+      #boot .ring { fill: none; stroke: #ffd23f; stroke-width: 2; transform-box: fill-box; transform-origin: center; opacity: 0; animation: boot-ring .9s ease-out 1.8s forwards; }
+      #boot h1 { margin: 0; font-family: Anton, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; font-size: 44px; font-weight: 400; letter-spacing: .12em; text-indent: .12em; opacity: 0; transform: translateY(10px); animation: boot-up .6s ease-out 1.2s forwards; }
+      #boot p { margin: -8px 0 0; font-size: 14px; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.75); opacity: 0; transform: translateY(8px); animation: boot-up .6s ease-out 1.45s forwards; }
+      #boot .bar { width: 132px; height: 3px; border-radius: 99px; background: rgba(255, 255, 255, .2); overflow: hidden; margin-top: 10px; }
+      #boot .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff8a3d, #ffd23f); transform: translateX(-100%); animation: boot-bar 1.8s cubic-bezier(.4, 0, .2, 1) .1s forwards; }
+      @keyframes boot-box { from { opacity: 0; transform: scale(.7) rotate(-6deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+      @keyframes boot-draw { to { stroke-dashoffset: 0; } }
+      @keyframes boot-pop { to { transform: scale(1); } }
+      @keyframes boot-ring { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+      @keyframes boot-up { to { opacity: 1; transform: translateY(0); } }
+      @keyframes boot-bar { to { transform: translateX(0); } }
+      @media (prefers-reduced-motion: reduce) {
+        #boot *, #boot { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="status" aria-label="Loading Bracketline">
+      <svg class="pitch" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.16)" stroke-width="3"><ellipse cx="500" cy="640" rx="360" ry="90"/><path d="M0 640H1000"/><rect x="330" y="520" width="340" height="120" rx="4"/><path d="M0 700L180 520M1000 700L820 520" /></g></svg><span class="beam l"></span><span class="beam r"></span><span class="sport" style="left:14%;top:30%;animation-delay:0s,.9s">🏏</span><span class="sport" style="right:15%;top:26%;animation-delay:.7s,1.1s">🏀</span><span class="sport" style="left:22%;bottom:22%;animation-delay:1.4s,1.3s">🎾</span><span class="sport" style="right:21%;bottom:25%;animation-delay:.3s,1.5s">🏐</span>
+      <div class="stage">
+        <div class="ballwrap"><svg class="ball" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="bc"><circle cx="50" cy="50" r="48"/></clipPath><radialGradient id="bs" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#e9e4e2"/><stop offset="1" stop-color="#b9afad"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#bs)"/><g clip-path="url(#bc)"><polygon points="50.0,35.0 64.3,45.4 58.8,62.1 41.2,62.1 35.7,45.4" fill="#14090a"/><line x1="50.0" y1="35.0" x2="50.0" y2="19.0" stroke="#14090a" stroke-width="2.2" stroke-linecap="round"/><polygon points="69.4,23.3 64.3,7.6 77.6,-2.0 90.9,7.6 85.9,23.3" fill="#14090a"/><line x1="50.0" y1="19.0" x2="28.8" y2="20.9" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="50.0" y1="19.0" x2="71.2" y2="20.9" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="64.3" y1="45.4" x2="79.5" y2="40.4" stroke="#14090a" stroke-width="2.2" stroke-linecap="round"/><polygon points="81.4,60.2 94.7,50.5 108.0,60.2 102.9,75.9 86.5,75.9" fill="#14090a"/><line x1="79.5" y1="40.4" x2="71.2" y2="20.9" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="79.5" y1="40.4" x2="84.2" y2="61.1" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="58.8" y1="62.1" x2="68.2" y2="75.1" stroke="#14090a" stroke-width="2.2" stroke-linecap="round"/><polygon points="50.0,83.0 63.3,92.7 58.2,108.3 41.8,108.3 36.7,92.7" fill="#14090a"/><line x1="68.2" y1="75.1" x2="84.2" y2="61.1" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="68.2" y1="75.1" x2="50.0" y2="86.0" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="41.2" y1="62.1" x2="31.8" y2="75.1" stroke="#14090a" stroke-width="2.2" stroke-linecap="round"/><polygon points="18.6,60.2 13.5,75.9 -2.9,75.9 -8.0,60.2 5.3,50.5" fill="#14090a"/><line x1="31.8" y1="75.1" x2="50.0" y2="86.0" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="31.8" y1="75.1" x2="15.8" y2="61.1" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="35.7" y1="45.4" x2="20.5" y2="40.4" stroke="#14090a" stroke-width="2.2" stroke-linecap="round"/><polygon points="30.6,23.3 14.1,23.3 9.1,7.6 22.4,-2.0 35.7,7.6" fill="#14090a"/><line x1="20.5" y1="40.4" x2="15.8" y2="61.1" stroke="#14090a" stroke-width="2" stroke-linecap="round"/><line x1="20.5" y1="40.4" x2="28.8" y2="20.9" stroke="#14090a" stroke-width="2" stroke-linecap="round"/></g><circle cx="50" cy="50" r="48" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/></svg><span class="shadow"></span></div>
+            <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
+        <rect class="box" width="100" height="100" rx="22" />
+        <g transform="translate(12 14) scale(.74)">
+          <path class="line" pathLength="1" d="M0 10H25V20M0 30H25V20M25 20H50V45M0 70H25V80M0 90H25V80M25 80H50V55M50 45V55M50 50H84" />
+        </g>
+        <circle class="ring" cx="85" cy="51" r="7" />
+        <circle class="dot" cx="85" cy="51" r="7" />
+      </svg>
+      <h1>BRACKETLINE</h1>
+      <p>Every match. Live.</p>
+      <div class="bar"><i></i></div>
+      </div>
+    </div>
+    <script>window.__bootStart = performance.now();</script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

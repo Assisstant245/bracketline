@@ -1,0 +1,7 @@
+{
+  "name": "bracketline-platform-e2e",
+  "private": true,
+  "description": "Browser end-to-end test: drives the real app in Chrome and saves screenshots to e2e/shots",
+  "scripts": { "test": "node run.js" },
+  "devDependencies": { "puppeteer-core": "^24.0.0" }
+}
