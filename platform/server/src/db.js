@@ -43,13 +43,17 @@ async function migrate() {
   return applied;
 }
 
-async function init() {
+async function init({ createIfMissing = true, runMigrations = true } = {}) {
   if (!config.databaseUrl) {
     throw Object.assign(new Error('No database configured. Set DATABASE_URL (or PLATFORM_DATABASE_URL) in .env.'), { code: 'NO_DB' });
   }
-  await ensureDatabase();
-  pool = new Pool({ ...clientCfg(), max: 10 });
+  if (createIfMissing) await ensureDatabase();
+  pool = new Pool({ ...clientCfg(), max: process.env.VERCEL ? 2 : 10 });
   pool.on('error', e => console.error('Postgres pool error:', e.message));
+  if (!runMigrations) {
+    await pool.query('SELECT 1');
+    return pool;
+  }
   const applied = await migrate();
   if (applied.length && !config.isTest) console.log(`Applied migrations: ${applied.join(', ')}`);
   return pool;

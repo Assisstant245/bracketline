@@ -10,7 +10,7 @@ async function ensureAdmin() {
   if (!config.adminEmail || !config.adminPassword) return;
   const { rows: [u] } = await db.query('SELECT id FROM users WHERE lower(email) = lower($1)', [config.adminEmail]);
   if (u) return;
-  await db.query('INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4)',
+  await db.query('INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
     ['Administrator', config.adminEmail, await hashPassword(config.adminPassword), 'admin']);
   console.log(`Created admin account ${config.adminEmail}`);
 }

@@ -19,6 +19,7 @@ const databaseUrl = process.env.PLATFORM_DATABASE_URL ||
 
 function jwtSecret() {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (process.env.VERCEL) throw new Error('Set JWT_SECRET in the Vercel project environment variables.');
   const file = path.join(ROOT, '.jwt-secret');   // generated once so logins survive restarts
   try { return fs.readFileSync(file, 'utf8').trim(); } catch { /* create below */ }
   const s = crypto.randomBytes(48).toString('hex');
@@ -42,5 +43,5 @@ const config = {
   mailFrom: process.env.MAIL_FROM || 'Bracketline <no-reply@bracketline.local>',
   isTest: process.env.NODE_ENV === 'test',
 };
-fs.mkdirSync(config.uploadsDir, { recursive: true });
+if (!process.env.VERCEL) fs.mkdirSync(config.uploadsDir, { recursive: true });
 module.exports = { config };

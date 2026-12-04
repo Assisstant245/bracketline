@@ -59,6 +59,33 @@ To add a change, create `003_something.sql`.
 | `SMTP_URL`, `MAIL_FROM` | `server/.env` | Optional SMTP for reset e-mails. Without it the link is printed in the server window |
 | `CORS_ORIGIN` | `server/.env` | Only if the website is hosted on another origin than the API |
 
+### Deploy to Vercel
+
+The `platform/` folder is configured as one Vercel project: the React site is served as static files and `/api/*` runs
+through a Node.js serverless function. In Vercel, set **Root Directory** to `platform`. The checked-in `vercel.json`
+sets the install/build commands and SPA route fallback.
+
+Before deploying:
+
+1. Create a PostgreSQL database with a provider such as Neon or Supabase. The database itself must already exist;
+   Vercel functions do not create databases or run migrations during requests.
+2. Set `PLATFORM_DATABASE_URL` to that database's full connection string, `DATABASE_SSL=true` if its provider requires
+   SSL, and a long random `JWT_SECRET`. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the first admin account.
+3. Run the migrations once from a trusted local terminal with `PLATFORM_DATABASE_URL` (and `DATABASE_SSL` if needed)
+   set to the same database:
+   ```powershell
+   npm --prefix platform/server run migrate
+   ```
+4. Set `VITE_REALTIME_MODE=polling` in Vercel before building. Vercel Functions cannot host the persistent Socket.IO
+   server, so the app polls for live scores every 5 seconds and notification counts every 15 seconds.
+5. Create and connect a **public Vercel Blob** store to the project. Its environment credentials let image uploads
+   persist outside the temporary serverless filesystem.
+6. Deploy. Set `APP_URL` to the deployed site URL if password-reset links are used. Configure `SMTP_URL` and `MAIL_FROM`
+   to send reset emails.
+
+The API pool is limited to two PostgreSQL connections per warm function instance. For local development, the existing
+long-running Node server and Socket.IO behavior remain unchanged.
+
 ### Demo logins (after `npm run seed`)
 
 | Role | Email | Password |

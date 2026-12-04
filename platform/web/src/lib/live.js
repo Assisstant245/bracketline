@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { getToken } from './api';
+import { api, getToken } from './api';
 
+const pollingRealtime = import.meta.env.VITE_REALTIME_MODE === 'polling';
+export const isPollingRealtime = pollingRealtime;
 let socket = null;
 export function getSocket() {
+  if (pollingRealtime) return null;
   if (!socket) socket = io({ auth: cb => cb({ token: getToken() }), reconnectionDelayMax: 5000 });
   return socket;
 }
 
 /** Reconnects after login or logout so the server puts the connection in the right private room (notifications). */
 export function resetSocket() {
+  if (pollingRealtime) return null;
   const s = getSocket();
   s.disconnect();
   s.connect();      // the auth callback reads the current token; hooks re-join their rooms on 'connect'
@@ -18,8 +22,18 @@ export function resetSocket() {
 
 /** 'live' when the real-time connection is up, otherwise 'connecting'. */
 export function useConnection() {
-  const [up, setUp] = useState(() => getSocket().connected);
+  const [up, setUp] = useState(() => pollingRealtime ? navigator.onLine : getSocket().connected);
   useEffect(() => {
+    if (pollingRealtime) {
+      const on = () => setUp(true), off = () => setUp(false);
+      window.addEventListener('online', on);
+      window.addEventListener('offline', off);
+      setUp(navigator.onLine);
+      return () => {
+        window.removeEventListener('online', on);
+        window.removeEventListener('offline', off);
+      };
+    }
     const s = getSocket();
     const on = () => setUp(true), off = () => setUp(false);
     s.on('connect', on); s.on('disconnect', off); setUp(s.connected);
@@ -37,6 +51,20 @@ export function useTournamentLive(slug, { onMatch, onChange } = {}) {
   handlers.current = { onMatch, onChange };
   useEffect(() => {
     if (!slug) return undefined;
+    if (pollingRealtime) {
+      let active = true;
+      const poll = async () => {
+        try {
+          await api(`/tournaments/${encodeURIComponent(slug)}/bracket`);
+          if (active) handlers.current.onChange?.('poll');
+        } catch (error) {
+          if (active) console.error('Tournament update polling failed:', error);
+        }
+      };
+      poll();
+      const timer = setInterval(poll, 5000);
+      return () => { active = false; clearInterval(timer); };
+    }
     const s = getSocket();
     const join = () => s.emit('join', slug);
     const m = p => p.slug === slug && handlers.current.onMatch?.(p.match);
@@ -52,6 +80,22 @@ export function useLiveBoard({ onMatch, onChange } = {}) {
   const handlers = useRef({});
   handlers.current = { onMatch, onChange };
   useEffect(() => {
+    if (pollingRealtime) {
+      let active = true;
+      const poll = async () => {
+        try {
+          const { matches } = await api('/public/live', { auth: false });
+          if (!active) return;
+          matches.forEach(match => handlers.current.onMatch?.(match));
+          handlers.current.onChange?.('poll');
+        } catch (error) {
+          if (active) console.error('Live score polling failed:', error);
+        }
+      };
+      poll();
+      const timer = setInterval(poll, 5000);
+      return () => { active = false; clearInterval(timer); };
+    }
     const s = getSocket();
     const join = () => s.emit('join-live');
     const m = p => handlers.current.onMatch?.(p.match, p);

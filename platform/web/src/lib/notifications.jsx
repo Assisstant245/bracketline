@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
 import { useAuth } from './auth';
-import { getSocket } from './live';
+import { getSocket, isPollingRealtime } from './live';
 import { useToast } from './toast';
 
 const Ctx = createContext({ unread: 0, refresh: () => {}, setUnread: () => {} });
@@ -22,6 +22,10 @@ export function NotificationsProvider({ children }) {
 
   useEffect(() => {
     if (!uid) return undefined;
+    if (isPollingRealtime) {
+      const timer = setInterval(refresh, 15000);
+      return () => clearInterval(timer);
+    }
     const s = getSocket();
     const on = n => { setUnread(u => u + 1); toast.info(`${n.title}: ${n.message}`); };
     s.on('notification', on);
